@@ -132,6 +132,7 @@ input,select,textarea{background:#0d141d;border:1px solid var(--line);border-rad
 .card{position:relative}.card .editk{position:absolute;right:8px;top:8px;font-size:12px;font-weight:600;background:rgba(11,16,23,.8);border:1px solid var(--line);border-radius:6px;padding:2px 8px;color:var(--white)}
 .grid.s{grid-template-columns:repeat(auto-fill,minmax(min(100%,120px),1fr));gap:10px}.grid.s .card h3{font-size:15px}.grid.s .card .rk,.grid.s .card .path{font-size:12px}.grid.s .card .pic .ins{width:30px;height:30px;left:6px;top:6px}.grid.s .tag{display:none}.grid.s .card .bd{padding:6px 8px 8px}
 .grid.xs{grid-template-columns:repeat(auto-fill,minmax(min(100%,84px),1fr));gap:8px}.grid.xs .card .bd .rk,.grid.xs .card .path,.grid.xs .tag,.grid.xs .editk{display:none}.grid.xs .card h3{font-size:13px}.grid.xs .card .pic{aspect-ratio:1}.grid.xs .card .pic .ins{width:24px;height:24px;left:4px;top:4px}.grid.xs .card .bd{padding:4px 6px 6px}
+.phsw{margin-left:auto;align-self:center;flex:none}.phtag{font:600 12px/1 "Chakra Petch";padding:4px 7px;border-radius:6px;border:1px solid var(--line);color:var(--white);background:#0d141d}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{background:none;border:0;padding:8px 12px;min-height:44px;color:var(--dim);font-weight:600}.seg button.on{background:var(--panel2);color:var(--white)}
 .crew{display:flex;flex-wrap:wrap;gap:3px;margin-top:8px}.crew>span{display:block;line-height:0}.crew .pf{width:22px;height:22px}.crew .pf .ins{width:11px;height:11px;right:-3px;bottom:-3px}
 .uh.dragme{cursor:grab}
@@ -168,6 +169,7 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
    <a href="#barracks" data-v="barracks">Barracks</a>
    <a href="#hangar" data-v="hangar">Hangar</a>
    <a href="#ranks" data-v="ranks">Ranks and sizes</a>
+   <span class="seg phsw" id="phsw" role="group" aria-label="Phase"><button data-ph="">All</button><button data-ph="p1">Phase I</button><button data-ph="p2">Phase II</button></span>
   </nav>
  </div>
 </header>
@@ -255,6 +257,7 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
  <div><span class="note">Rank</span><div class="rankpick" id="ft-ranks"></div></div>
  <div class="row2">
   <label>Source<select name="src" id="ft-src"></select></label>
+  <label>Phase<select name="phase" id="ft-phase"><option value="">Same as unit</option><option value="p1">Phase I</option><option value="p2">Phase II</option></select></label>
   <label>Unit<select name="unit" id="ft-unit"></select></label>
  </div>
  <label>Product link (optional)<input name="link" type="url" placeholder="https://republiccustomsstore.com/..."></label>
@@ -268,7 +271,7 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
   <label>Name<input name="name" required placeholder="Detachment Aurek"></label>
   <label>Level<select name="level" id="fu-level"></select></label>
  </div>
- <label id="fu-typewrap">Type<select name="utype" id="fu-type"></select></label>
+ <div class="row2"><label id="fu-typewrap">Type<select name="utype" id="fu-type"></select></label><label>Phase<select name="phase" id="fu-phase"><option value="">None</option><option value="p1">Phase I</option><option value="p2">Phase II</option></select></label></div>
  <div class="row2">
   <label>Part of<select name="parent" id="fu-parent"></select></label>
   <label>Colour<input name="color" type="color" value="#3d82dc" style="padding:4px"></label>
@@ -418,16 +421,22 @@ function renderStats(){if(!$('#army'))return;
  $('#army-stats').innerHTML=[[ts.length,'troopers'],[off,'officers'],[ts.length-un,'assigned'],[un,'awaiting orders'],[d,'detachments'],[Object.keys(S.vehicles).length,'vehicles']].map(([n,l])=>`<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
  renderArmy(ts);
 }
+const PHN={p1:'Phase I',p2:'Phase II'};
+function uPhase(id){let u=S.units[id],g=0;while(u&&g++<20){if(PHN[u.phase])return u.phase;u=S.units[u.parent]}return''}
+const tPhase=t=>PHN[t.phase]?t.phase:(t.unit&&S.units[t.unit]?uPhase(t.unit):'');
+let phaseView='';try{phaseView=localStorage.getItem('cat-phase')||''}catch(e){}if(!PHN[phaseView])phaseView='';
+const tShow=t=>!phaseView||tPhase(t)===phaseView;
+function uShow(u,seen=new Set()){if(!phaseView)return true;if(seen.has(u.id))return false;seen.add(u.id);if(uPhase(u.id)===phaseView)return true;if(troopers().some(t=>t.unit===u.id&&tShow(t)))return true;return kidsOf(u.id).some(k=>uShow(k,seen))}
 function chip(t){return `<button class="chip${picked===t.id?' picked':''}" draggable="true" data-t="${esc(t.id)}" title="${esc(RK[t.rank]?.n||'')}">${pf(t)}<span class="nm">${esc(t.name||'Unnamed')}<small>${esc(t.num||RK[t.rank]?.n||'')}</small></span></button>`}
 function unitHTML(u,depth,seen){
  if(seen.has(u.id))return'';seen.add(u.id);
  const lv=LV[u.level]||LEVELS[9],n=strength(u.id),pct=Math.min(100,n/lv.s*100);
  const v=S.vehicles[u.vehicle],ld=lead(u.id);
- const own=troopers().filter(t=>t.unit===u.id).sort(byRank);
- const kids=kidsOf(u.id);
+ const own=troopers().filter(t=>t.unit===u.id&&tShow(t)).sort(byRank);
+ const kids=kidsOf(u.id).filter(k=>uShow(k));
  const col=/^#[0-9a-f]{6}$/i.test(u.color||'')?u.color:lv.c;
  return `<section class="unit" style="--uc:${col}" data-u="${esc(u.id)}">
-  <div class="uh dragme" draggable="true" data-ud="${esc(u.id)}" title="Drag this unit into a bigger unit, or onto a vehicle in the Hangar"><span class="lvl">${tName(u)?esc(tName(u))+' ':''}${esc(lv.n)}</span><h3>${esc(u.name)}</h3>
+  <div class="uh dragme" draggable="true" data-ud="${esc(u.id)}" title="Drag this unit into a bigger unit, or onto a vehicle in the Hangar"><span class="lvl">${tName(u)?esc(tName(u))+' ':''}${esc(lv.n)}</span><h3>${esc(u.name)}</h3>${PHN[u.phase]?`<span class="phtag">${PHN[u.phase]}</span>`:''}
    <span class="meta"><span>${n} / ${lv.s.toLocaleString()}</span><span class="meter" title="Strength against full size"><i style="width:${Math.max(pct,n?3:0)}%"></i></span>${ld&&ri(ld.rank)<RK.private.i?`<span>led by ${esc(RK[ld.rank]?.n||'')} ${esc(ld.name)}</span>`:''}${v?`<span class="veh">Rides in ${esc(v.name)}</span>`:''}</span>
    <span class="sp"></span><button class="btn sm ghost" data-eu="${esc(u.id)}">Edit</button>${lv.i<9?`<button class="btn sm ghost" data-addsub="${esc(u.id)}">Add sub-unit</button>`:''}</div>
   ${u.notes?`<p class="note" style="margin:6px 0 0">${esc(u.notes)}</p>`:''}
@@ -436,15 +445,15 @@ function unitHTML(u,depth,seen){
  </section>`;
 }
 function renderTree(){
- const roots=kidsOf('');const seen=new Set();
- $('#tree').innerHTML=roots.length?roots.map(u=>unitHTML(u,0,seen)).join(''):`<div class="empty"><h3>No units yet</h3><p>Start with a detachment and build up from there.</p><button class="btn pri" data-act="new-unit">Create a detachment</button></div>`;
- const un=troopers().filter(t=>!t.unit||!S.units[t.unit]).sort(byRank);
+ const roots=kidsOf('').filter(u=>uShow(u));const seen=new Set();
+ $('#tree').innerHTML=roots.length?roots.map(u=>unitHTML(u,0,seen)).join(''):phaseView&&Object.keys(S.units).length?`<div class="empty"><h3>No ${PHN[phaseView]} units yet</h3></div>`:`<div class="empty"><h3>No units yet</h3><p>Start with a detachment and build up from there.</p><button class="btn pri" data-act="new-unit">Create a detachment</button></div>`;
+ const un=troopers().filter(t=>(!t.unit||!S.units[t.unit])&&(!PHN[t.phase]||tShow(t))).sort(byRank);
  $('#tray').innerHTML=un.map(chip).join('')||`<span class="note" style="padding:8px">${Object.keys(S.troopers).length?'Nobody waiting.':'No troopers yet.'}</span>`;
  document.querySelectorAll('.drop').forEach(d=>d.classList.toggle('target',!!picked));
 }
 function renderCards(){
  const q=$('#q').value.trim().toLowerCase(),fr=$('#fr').value,fs=$('#fs').value;
- const ts=troopers().filter(t=>(!q||`${t.name} ${t.num}`.toLowerCase().includes(q))&&(!fr||t.rank===fr)&&(!fs||t.src===fs)).sort(byRank);
+ const ts=troopers().filter(t=>tShow(t)&&(!q||`${t.name} ${t.num}`.toLowerCase().includes(q))&&(!fr||t.rank===fr)&&(!fs||t.src===fs)).sort(byRank);
  $('#cards').className='grid '+cardSize;$('#cards').innerHTML=ts.map(t=>{const s=imgSrc(t),r=RK[t.rank];return `<button class="card" data-et="${esc(t.id)}"><div class="pic">${pic(t)}${insignia(t.rank)}</div><span class="editk">Edit</span><div class="bd"><h3>${esc(t.name||'Unnamed')}</h3><div class="rk" style="color:${r?r.c:'inherit'}">${esc(r?r.n:'')}${t.num?` · <span style="color:var(--dim)">${esc(t.num)}</span>`:''}</div><div class="path">${t.unit&&S.units[t.unit]?esc(path(t.unit)):'Awaiting orders'}</div>${t.src?`<span class="tag">${esc(t.src)}</span>`:''}</div></button>`}).join('')
  ||`<div class="empty" style="grid-column:1/-1"><h3>${Object.keys(S.troopers).length?'No matches':'The barracks are empty'}</h3><p>${Object.keys(S.troopers).length?'Try another filter.':'Add your first clone.'}</p></div>`;
 }
@@ -560,27 +569,27 @@ function unitOptions(sel,excl,maxLevelIdx){
 function openTrooper(id){
  const t=id?S.troopers[id]:{rank:'private',src:SOURCES[0],unit:''};editing.t=id||null;pending={};
  const f=$('#f-trooper');f.reset();$('#ft-title').textContent=id?'Edit trooper':'New trooper';
- f.name.value=t.name||'';f.num.value=t.num||'';f.link.value=t.link||'';f.notes.value=t.notes||'';f.src.value=t.src||SOURCES[0];
+ f.name.value=t.name||'';f.num.value=t.num||'';f.link.value=t.link||'';f.notes.value=t.notes||'';f.src.value=t.src||SOURCES[0];f.phase.value=PHN[t.phase]?t.phase:'';
  $('#ft-unit').innerHTML=unitOptions(t.unit||'');
  const r=f.querySelector(`input[name=rank][value="${t.rank||'private'}"]`);if(r)r.checked=true;
  $('#ft-pv').innerHTML=pic(t);
  f.querySelector('[data-del]').style.display=id?'':'none';$('#ft-presets').hidden=true;pfilter='';$('#m-trooper').classList.add('on');if(!id&&!imgSrc(t))$('#ft-presetbtn').click();else f.name.focus();
 }
 $('#f-trooper').onsubmit=e=>{e.preventDefault();const f=e.target,id=editing.t||uid(),old=S.troopers[id]||{};
- const o={...old,name:f.name.value.trim(),num:f.num.value.trim(),rank:(f.querySelector('input[name=rank]:checked')||{}).value||'private',src:f.src.value,unit:f.unit.value,link:safeUrl(f.link.value.trim()),notes:f.notes.value.trim(),...(pending.t||{}),created:old.created||Date.now()};
+ const o={...old,name:f.name.value.trim(),num:f.num.value.trim(),rank:(f.querySelector('input[name=rank]:checked')||{}).value||'private',src:f.src.value,phase:f.phase.value,unit:f.unit.value,link:safeUrl(f.link.value.trim()),notes:f.notes.value.trim(),...(pending.t||{}),created:old.created||Date.now()};
  closeModals();change(editing.t?'':`${o.name||'Trooper'} reporting for duty`,[['troopers',id,o]]);};
 function fillParents(lvlIdx,sel,excl){$('#fu-parent').innerHTML=unitOptions(sel,excl,lvlIdx)}
 function openUnit(id,parent){
  const u=id?S.units[id]:{level:parent&&S.units[parent]?LEVELS[Math.min(9,(LV[S.units[parent].level]?.i??8)+1)].k:'detachment',parent:parent||'',color:''};editing.u=id||null;
  const f=$('#f-unit');f.reset();$('#fu-title').textContent=id?'Edit unit':'New unit';
  f.name.value=u.name||'';f.level.value=u.level;f.notes.value=u.notes||'';f.color.value=/^#[0-9a-f]{6}$/i.test(u.color||'')?u.color:LV[u.level].c;
- fillParents(LV[u.level].i,u.parent||'',id);fillTypes(u.level,u.utype||'');
+ fillParents(LV[u.level].i,u.parent||'',id);fillTypes(u.level,u.utype||'');f.phase.value=PHN[u.phase]?u.phase:(id?'':(phaseView||''));
  $('#fu-veh').innerHTML='<option value="">On foot</option>'+Object.entries(S.vehicles).map(([vid,v])=>`<option value="${esc(vid)}"${vid===u.vehicle?' selected':''}>${esc(v.name)}</option>`).join('');
  f.querySelector('[data-del]').style.display=id?'':'none';$('#m-unit').classList.add('on');f.name.focus();
 }
 $('#fu-level').onchange=e=>{const f=$('#f-unit');const cur=f.parent.value;fillParents(LV[e.target.value].i,cur,editing.u);fillTypes(e.target.value,$('#fu-type').value);if(!editing.u)f.color.value=LV[e.target.value].c};
 $('#f-unit').onsubmit=e=>{e.preventDefault();const f=e.target,id=editing.u||uid(),old=S.units[id]||{};
- const o={...old,name:f.name.value.trim(),level:f.level.value,utype:f.utype.value,parent:f.parent.value,color:f.color.value,vehicle:f.vehicle.value,notes:f.notes.value.trim(),created:old.created||Date.now()};
+ const o={...old,name:f.name.value.trim(),level:f.level.value,utype:f.utype.value,phase:f.phase.value,parent:f.parent.value,color:f.color.value,vehicle:f.vehicle.value,notes:f.notes.value.trim(),created:old.created||Date.now()};
  closeModals();change('',[['units',id,o]]);};
 function openVehicle(id){
  const v=id?S.vehicles[id]:{kind:KINDS[0]};editing.v=id||null;pending={};
@@ -648,7 +657,7 @@ function applyTheme(k){const t=THEMES.find(x=>x.k===k)||THEMES[0];theme=t.k;cons
 applyTheme(theme);
 $('#setb').onclick=()=>$('#m-settings').classList.add('on');
 $('#swatches').addEventListener('click',e=>{const b=e.target.closest('[data-theme]');if(!b)return;applyTheme(b.dataset.theme);if(mode==='db')db.doc('settings/ui').set({theme}).catch(()=>{})});
-const APP_VERSION='1.1',REPO_RAW='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/main/';
+const APP_VERSION='1.2',REPO_RAW='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/main/';
 $('#ver').textContent=APP_VERSION;
 const newer=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false};
 async function checkUpdate(){
@@ -667,6 +676,8 @@ async function checkUpdate(){
     $('#updb').disabled=false}}
  }catch(e){}
 }
+function syncPh(){document.querySelectorAll('#phsw button').forEach(b=>b.classList.toggle('on',b.dataset.ph===phaseView))}
+$('#phsw').onclick=e=>{const b=e.target.closest('[data-ph]');if(!b)return;phaseView=b.dataset.ph;try{localStorage.setItem('cat-phase',phaseView)}catch(e){}syncPh();render()};syncPh();
 renderStatic();route();render();checkUpdate();
 loadTimer=setTimeout(()=>{if(mode==='loading'){setStatus('Saves are being slow, showing what this browser has.',true);loadLocal();render()}},10000);
 (async()=>{
