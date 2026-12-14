@@ -257,6 +257,7 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
  <div><span class="note">Rank</span><div class="rankpick" id="ft-ranks"></div></div>
  <div class="row2">
   <label>Source<select name="src" id="ft-src"></select></label>
+  <label>Role<select name="role" id="ft-role"><option value="">No role</option></select></label>
   <label>Phase<select name="phase" id="ft-phase"><option value="">Same as unit</option><option value="p1">Phase I</option><option value="p2">Phase II</option></select></label>
   <label>Unit<select name="unit" id="ft-unit"></select></label>
  </div>
@@ -332,7 +333,8 @@ const LEVELS=[
  {k:'company',n:'Company',s:165,c:'#d64545'},
  {k:'platoon',n:'Platoon',s:41,c:'#3d82dc'},
  {k:'detachment',n:'Detachment',s:10,c:'#43b05c'}];
-const SPEC=['Special Operations Command','Special Forces','Airborne'];
+const SPEC=['Special Operations Command','Special Forces','Airborne','Recon','Military Police','Heavy Weapons','Sapper','Medical','Pilots','Marines','Cold Assault','Siege','Bomb Squad'];
+const ROLES=['Medic','Signaller','Sniper','Recon','Spotter','Pilot','Riot Control','ARC Trooper','Commando'];
 const mix=(...a)=>[...new Set(a.flat())];
 const GEN=mix(['Infantry','Armoured','Recon','Artillery'],SPEC);
 const UTYPES={platoon:mix(['Air Mobile','Amphibious','Mounted','Dismounted'],SPEC),company:GEN,battalion:GEN,regiment:GEN,legion:GEN,corps:mix(['Armoured','Infantry','Mechanised','Artillery','Engineer','Medical','Naval'],SPEC),sector:SPEC,systems:SPEC,gar:[],detachment:SPEC};
@@ -429,7 +431,7 @@ const tPhase=t=>PHN[t.phase]?t.phase:(t.unit&&S.units[t.unit]?uPhase(t.unit):'')
 let phaseView='';try{phaseView=localStorage.getItem('cat-phase')||''}catch(e){}if(!PHN[phaseView])phaseView='';
 const tShow=t=>!phaseView||tPhase(t)===phaseView;
 function uShow(u,seen=new Set()){if(!phaseView)return true;if(seen.has(u.id))return false;seen.add(u.id);if(uPhase(u.id)===phaseView)return true;if(troopers().some(t=>t.unit===u.id&&tShow(t)))return true;return kidsOf(u.id).some(k=>uShow(k,seen))}
-function chip(t){return `<button class="chip${picked===t.id?' picked':''}" draggable="true" data-t="${esc(t.id)}" title="${esc(RK[t.rank]?.n||'')}">${pf(t)}<span class="nm">${esc(t.name||'Unnamed')}<small>${esc(t.num||RK[t.rank]?.n||'')}</small></span></button>`}
+function chip(t){return `<button class="chip${picked===t.id?' picked':''}" draggable="true" data-t="${esc(t.id)}" title="${esc((RK[t.rank]?.n||'')+(t.role?' · '+t.role:''))}">${pf(t)}<span class="nm">${esc(t.name||'Unnamed')}<small>${esc(t.num||RK[t.rank]?.n||'')}${t.role?' · '+esc(t.role):''}</small></span></button>`}
 function unitHTML(u,depth,seen){
  if(seen.has(u.id))return'';seen.add(u.id);
  const lv=LV[u.level]||LEVELS[9],n=strength(u.id),pct=Math.min(100,n/lv.s*100);
@@ -456,7 +458,7 @@ function renderTree(){
 function renderCards(){
  const q=$('#q').value.trim().toLowerCase(),fr=$('#fr').value,fs=$('#fs').value;
  const ts=troopers().filter(t=>tShow(t)&&(!q||`${t.name} ${t.num}`.toLowerCase().includes(q))&&(!fr||t.rank===fr)&&(!fs||t.src===fs)).sort(byRank);
- $('#cards').className='grid '+cardSize;$('#cards').innerHTML=ts.map(t=>{const s=imgSrc(t),r=RK[t.rank];return `<button class="card" data-et="${esc(t.id)}"><div class="pic">${pic(t)}${insignia(t.rank)}</div><span class="editk">Edit</span><div class="bd"><h3>${esc(t.name||'Unnamed')}</h3><div class="rk" style="color:${r?r.c:'inherit'}">${esc(r?r.n:'')}${t.num?` · <span style="color:var(--dim)">${esc(t.num)}</span>`:''}</div><div class="path">${t.unit&&S.units[t.unit]?esc(path(t.unit)):'Awaiting orders'}</div>${t.src?`<span class="tag">${esc(t.src)}</span>`:''}</div></button>`}).join('')
+ $('#cards').className='grid '+cardSize;$('#cards').innerHTML=ts.map(t=>{const s=imgSrc(t),r=RK[t.rank];return `<button class="card" data-et="${esc(t.id)}"><div class="pic">${pic(t)}${insignia(t.rank)}</div><span class="editk">Edit</span><div class="bd"><h3>${esc(t.name||'Unnamed')}</h3><div class="rk" style="color:${r?r.c:'inherit'}">${esc(r?r.n:'')}${t.num?` · <span style="color:var(--dim)">${esc(t.num)}</span>`:''}</div><div class="path">${t.unit&&S.units[t.unit]?esc(path(t.unit)):'Awaiting orders'}</div>${t.role?`<span class="tag">${esc(t.role)}</span> `:''}${t.src?`<span class="tag">${esc(t.src)}</span>`:''}</div></button>`}).join('')
  ||`<div class="empty" style="grid-column:1/-1"><h3>${Object.keys(S.troopers).length?'No matches':'The barracks are empty'}</h3><p>${Object.keys(S.troopers).length?'Try another filter.':'Add your first clone.'}</p></div>`;
 }
 function renderVehicles(){
@@ -571,14 +573,14 @@ function unitOptions(sel,excl,maxLevelIdx){
 function openTrooper(id){
  const t=id?S.troopers[id]:{rank:'private',src:SOURCES[0],unit:''};editing.t=id||null;pending={};
  const f=$('#f-trooper');f.reset();$('#ft-title').textContent=id?'Edit trooper':'New trooper';
- f.name.value=t.name||'';f.num.value=t.num||'';f.link.value=t.link||'';f.notes.value=t.notes||'';f.src.value=t.src||SOURCES[0];f.phase.value=PHN[t.phase]?t.phase:'';
+ f.name.value=t.name||'';f.num.value=t.num||'';f.link.value=t.link||'';f.notes.value=t.notes||'';f.src.value=t.src||SOURCES[0];$('#ft-role').innerHTML='<option value="">No role</option>'+ROLES.map(r=>`<option${r===t.role?' selected':''}>${r}</option>`).join('');f.phase.value=PHN[t.phase]?t.phase:'';
  $('#ft-unit').innerHTML=unitOptions(t.unit||'');
  const r=f.querySelector(`input[name=rank][value="${t.rank||'private'}"]`);if(r)r.checked=true;
  $('#ft-pv').innerHTML=pic(t);
  f.querySelector('[data-del]').style.display=id?'':'none';$('#ft-presets').hidden=true;pfilter='';$('#m-trooper').classList.add('on');if(!id&&!imgSrc(t))$('#ft-presetbtn').click();else f.name.focus();
 }
 $('#f-trooper').onsubmit=e=>{e.preventDefault();const f=e.target,id=editing.t||uid(),old=S.troopers[id]||{};
- const o={...old,name:f.name.value.trim(),num:f.num.value.trim(),rank:(f.querySelector('input[name=rank]:checked')||{}).value||'private',src:f.src.value,phase:f.phase.value,unit:f.unit.value,link:safeUrl(f.link.value.trim()),notes:f.notes.value.trim(),...(pending.t||{}),created:old.created||Date.now()};
+ const o={...old,name:f.name.value.trim(),num:f.num.value.trim(),rank:(f.querySelector('input[name=rank]:checked')||{}).value||'private',src:f.src.value,role:f.role.value,phase:f.phase.value,unit:f.unit.value,link:safeUrl(f.link.value.trim()),notes:f.notes.value.trim(),...(pending.t||{}),created:old.created||Date.now()};
  closeModals();change(editing.t?'':`${o.name||'Trooper'} reporting for duty`,[['troopers',id,o]]);};
 function fillParents(lvlIdx,sel,excl){$('#fu-parent').innerHTML=unitOptions(sel,excl,lvlIdx)}
 function openUnit(id,parent){
@@ -659,7 +661,7 @@ function applyTheme(k){const t=THEMES.find(x=>x.k===k)||THEMES[0];theme=t.k;cons
 applyTheme(theme);
 $('#setb').onclick=()=>$('#m-settings').classList.add('on');
 $('#swatches').addEventListener('click',e=>{const b=e.target.closest('[data-theme]');if(!b)return;applyTheme(b.dataset.theme);if(mode==='db')db.doc('settings/ui').set({theme}).catch(()=>{})});
-const APP_VERSION='1.3',REPO_RAW='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/main/';
+const APP_VERSION='1.4',REPO_RAW='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/main/';
 $('#ver').textContent=APP_VERSION;
 const newer=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false};
 async function checkUpdate(){
