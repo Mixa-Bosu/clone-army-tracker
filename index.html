@@ -670,19 +670,21 @@ function applyTheme(k){const t=THEMES.find(x=>x.k===k)||THEMES[0];theme=t.k;cons
 applyTheme(theme);
 $('#setb').onclick=()=>$('#m-settings').classList.add('on');
 $('#swatches').addEventListener('click',e=>{const b=e.target.closest('[data-theme]');if(!b)return;applyTheme(b.dataset.theme);if(mode==='db')db.doc('settings/ui').set({theme}).catch(()=>{})});
-const APP_VERSION='1.7',REPO_RAW='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/main/';
+const APP_VERSION='1.8',RAW_ROOT='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/';
+// GitHub caches .../main/ files for a few minutes, so read the newest commit first and fetch files pinned to it
+async function rawBase(){try{const r=await fetch('https://api.github.com/repos/Mixa-Bosu/clone-army-tracker/commits/main',{headers:{Accept:'application/vnd.github.sha'},cache:'no-store'});if(r.ok){const sha=(await r.text()).trim();if(/^[0-9a-f]{40}$/.test(sha))return RAW_ROOT+sha+'/'}}catch(e){}return RAW_ROOT+'main/'}
 $('#ver').textContent=APP_VERSION;
 const newer=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false};
 async function checkUpdate(){
  if(window.claude||/claude|anthropic/.test(location.hostname))return; // the hosted version is always current
- try{const r=await fetch(REPO_RAW+'version.json',{cache:'no-store'});if(!r.ok)return;const v=await r.json();
+ try{const base=await rawBase();const r=await fetch(base+'version.json',{cache:'no-store'});if(!r.ok)return;const v=await r.json();
   if(v&&typeof v.version==='string'&&/^[0-9.]+$/.test(v.version)&&newer(v.version,APP_VERSION)){
    let skip='';try{skip=localStorage.getItem('cat-skip')||''}catch(e){}
    if(skip===v.version)return;
    $('#updtxt').textContent=`Update ${v.version} is out!`;$('#upd').hidden=false;
    $('#updx').onclick=()=>{$('#upd').hidden=true;try{localStorage.setItem('cat-skip',v.version)}catch(e){}};
    $('#updb').onclick=async()=>{$('#updb').disabled=true;$('#updtxt').textContent='Downloading the update…';
-    try{const h=await fetch(REPO_RAW+'index.html',{cache:'no-store'}).then(x=>x.text());if(!/^<!DOCTYPE html>/i.test(h))throw 0;
+    try{const h=await fetch(base+'index.html',{cache:'no-store'}).then(x=>x.text());if(!/^<!DOCTYPE html>/i.test(h))throw 0;
      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([h],{type:'text/html'}));a.download='clone-army-tracker.html';document.body.appendChild(a);a.click();a.remove();
      $('#updtxt').textContent='Downloaded! Swap the old file for the new one. Your army stays put.';
     }catch(e){$('#updtxt').innerHTML='Could not download automatically. <a href="https://github.com/Mixa-Bosu/clone-army-tracker" target="_blank" rel="noopener">Get it from GitHub</a>.'}
