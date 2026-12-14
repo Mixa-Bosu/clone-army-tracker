@@ -62,6 +62,8 @@ input,select,textarea{background:#0d141d;border:1px solid var(--line);border-rad
 .uh h3{font-size:20px}
 .uh .meta{color:var(--dim);font-size:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .uh .sp{flex:1}
+.fold{display:inline-grid;place-items:center;width:32px;height:32px;margin:-6px -4px -6px -6px;border:0;border-radius:8px;background:none;color:var(--dim);cursor:pointer;transition:transform .15s}.fold:hover{color:var(--white);background:var(--panel2)}.fold.shut{transform:rotate(-90deg)}
+.chips.folded{align-items:center}.cotag{font-size:13px;color:var(--dim)}
 .meter{width:110px;height:8px;background:#0d141d;border-radius:4px;overflow:hidden;display:inline-block;vertical-align:middle}
 .meter i{display:block;height:100%;background:var(--uc,var(--sgt))}
 .veh{display:inline-flex;align-items:center;gap:6px;background:#0d141d;border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:13px;color:var(--white)}
@@ -433,20 +435,23 @@ let phaseView='';try{phaseView=localStorage.getItem('cat-phase')||''}catch(e){}i
 const tShow=t=>!phaseView||tPhase(t)===phaseView;
 function uShow(u,seen=new Set()){if(!phaseView)return true;if(seen.has(u.id))return false;seen.add(u.id);if(uPhase(u.id)===phaseView)return true;if(troopers().some(t=>t.unit===u.id&&tShow(t)))return true;return kidsOf(u.id).some(k=>uShow(k,seen))}
 function chip(t){return `<button class="chip${picked===t.id?' picked':''}" draggable="true" data-t="${esc(t.id)}" title="${esc((RK[t.rank]?.n||'')+(t.role?' · '+t.role:''))}">${pf(t)}<span class="nm">${esc(t.name||'Unnamed')}<small>${esc(t.num||RK[t.rank]?.n||'')}${t.role?' · '+esc(t.role):''}</small></span></button>`}
+let FOLD={};try{FOLD=JSON.parse(localStorage.getItem('cat-fold')||'{}')||{}}catch(e){}
+function subTroopers(id,seen=new Set()){if(seen.has(id))return[];seen.add(id);return troopers().filter(t=>t.unit===id).concat(...kidsOf(id).map(k=>subTroopers(k.id,seen)))}
 function unitHTML(u,depth,seen){
  if(seen.has(u.id))return'';seen.add(u.id);
+ const fold=!!FOLD[u.id];
  const lv=LV[u.level]||LEVELS[9],n=strength(u.id),pct=Math.min(100,n/lv.s*100);
  const v=S.vehicles[u.vehicle],ld=lead(u.id);
  const own=troopers().filter(t=>t.unit===u.id&&tShow(t)).sort(byRank);
  const kids=kidsOf(u.id).filter(k=>uShow(k));
  const col=/^#[0-9a-f]{6}$/i.test(u.color||'')?u.color:lv.c;
  return `<section class="unit" style="--uc:${col}" data-u="${esc(u.id)}">
-  <div class="uh dragme" draggable="true" data-ud="${esc(u.id)}" title="Drag this unit into a bigger unit, or onto a vehicle in the Hangar"><span class="lvl">${tName(u)?esc(tName(u))+' ':''}${esc(lv.n)}</span><h3>${esc(u.name)}</h3>${PHN[u.phase]?`<span class="phtag">${PHN[u.phase]}</span>`:''}
+  <div class="uh dragme" draggable="true" data-ud="${esc(u.id)}" title="Drag this unit into a bigger unit, or onto a vehicle in the Hangar"><button class="fold${fold?' shut':''}" data-fold="${esc(u.id)}" title="${fold?'Open':'Fold'}" aria-label="${fold?'Open':'Fold'} ${esc(u.name)}" aria-expanded="${!fold}"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="lvl">${tName(u)?esc(tName(u))+' ':''}${esc(lv.n)}</span><h3>${esc(u.name)}</h3>${PHN[u.phase]?`<span class="phtag">${PHN[u.phase]}</span>`:''}
    <span class="meta"><span>${n} / ${lv.s.toLocaleString()}</span><span class="meter" title="Strength against full size"><i style="width:${Math.max(pct,n?3:0)}%"></i></span>${ld&&ri(ld.rank)<RK.private.i?`<span>led by ${esc(RK[ld.rank]?.n||'')} ${esc(ld.name)}</span>`:''}${v?`<span class="veh">Rides in ${esc(v.name)}</span>`:''}</span>
    <span class="sp"></span><button class="btn sm ghost" data-eu="${esc(u.id)}">Edit</button>${lv.i<9?`<button class="btn sm ghost" data-addsub="${esc(u.id)}">Add sub-unit</button>`:''}</div>
   ${u.notes?`<p class="note" style="margin:6px 0 0">${esc(u.notes)}</p>`:''}
-  <div class="chips drop" data-drop="${esc(u.id)}">${own.map(chip).join('')||'<span class="note drophint">Drop troopers here</span>'}</div>
-  ${kids.length?`<div class="kids${lv.i<7?' wide':''}">${kids.map(k=>unitHTML(k,depth+1,seen)).join('')}</div>`:''}
+  ${fold?(()=>{const co=subTroopers(u.id).filter(tShow).sort(byRank)[0];return `<div class="chips drop folded" data-drop="${esc(u.id)}">${co?`${chip(co)}<span class="cotag">${co.unit===u.id?'Commanding officer':'Acting commanding officer'}</span>`:'<span class="note">Nobody here yet</span>'}</div>`})():`<div class="chips drop" data-drop="${esc(u.id)}">${own.map(chip).join('')||'<span class="note drophint">Drop troopers here</span>'}</div>
+  ${kids.length?`<div class="kids${lv.i<7?' wide':''}">${kids.map(k=>unitHTML(k,depth+1,seen)).join('')}</div>`:''}`}
  </section>`;
 }
 function renderTree(){
@@ -527,6 +532,7 @@ document.addEventListener('click',e=>{
  if(ds.act==='new-trooper')return openTrooper();
  if(ds.act==='new-unit')return openUnit();
  if(ds.act==='new-vehicle')return openVehicle();
+ if(ds.fold){e.stopPropagation();if(FOLD[ds.fold])delete FOLD[ds.fold];else FOLD[ds.fold]=1;try{localStorage.setItem('cat-fold',JSON.stringify(FOLD))}catch(e){}return renderTree()}
  if(ds.eu)return openUnit(ds.eu);
  if(ds.addsub)return openUnit(null,ds.addsub);
  if(ds.et)return openTrooper(ds.et);
@@ -663,7 +669,7 @@ function applyTheme(k){const t=THEMES.find(x=>x.k===k)||THEMES[0];theme=t.k;cons
 applyTheme(theme);
 $('#setb').onclick=()=>$('#m-settings').classList.add('on');
 $('#swatches').addEventListener('click',e=>{const b=e.target.closest('[data-theme]');if(!b)return;applyTheme(b.dataset.theme);if(mode==='db')db.doc('settings/ui').set({theme}).catch(()=>{})});
-const APP_VERSION='1.5',REPO_RAW='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/main/';
+const APP_VERSION='1.6',REPO_RAW='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/main/';
 $('#ver').textContent=APP_VERSION;
 const newer=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false};
 async function checkUpdate(){
