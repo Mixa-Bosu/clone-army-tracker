@@ -46,6 +46,7 @@ input,select,textarea{background:#0d141d;border:1px solid var(--line);border-rad
 @media(max-width:820px){.tray{position:static;max-height:none}}
 .tray h3{font-size:18px;margin-bottom:4px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;min-height:48px;padding:6px;border-radius:10px;border:1px dashed transparent}
+.drophint{display:none;padding:10px}body.dragging .drophint{display:block}.chips:has(>.drophint){min-height:0;padding:0}body.dragging .chips:has(>.drophint){min-height:48px;padding:6px}
 .drop.over,.drop.target{border-color:var(--cmd);background:rgba(233,184,36,.06)}
 .chip{display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px 12px 3px 3px;min-height:44px;user-select:none;-webkit-user-select:none;text-align:left}
 .chip.picked{border-color:var(--cmd);box-shadow:0 0 0 2px rgba(233,184,36,.35)}
@@ -444,7 +445,7 @@ function unitHTML(u,depth,seen){
    <span class="meta"><span>${n} / ${lv.s.toLocaleString()}</span><span class="meter" title="Strength against full size"><i style="width:${Math.max(pct,n?3:0)}%"></i></span>${ld&&ri(ld.rank)<RK.private.i?`<span>led by ${esc(RK[ld.rank]?.n||'')} ${esc(ld.name)}</span>`:''}${v?`<span class="veh">Rides in ${esc(v.name)}</span>`:''}</span>
    <span class="sp"></span><button class="btn sm ghost" data-eu="${esc(u.id)}">Edit</button>${lv.i<9?`<button class="btn sm ghost" data-addsub="${esc(u.id)}">Add sub-unit</button>`:''}</div>
   ${u.notes?`<p class="note" style="margin:6px 0 0">${esc(u.notes)}</p>`:''}
-  <div class="chips drop" data-drop="${esc(u.id)}">${own.map(chip).join('')||'<span class="note" style="padding:10px">Drop troopers here</span>'}</div>
+  <div class="chips drop" data-drop="${esc(u.id)}">${own.map(chip).join('')||'<span class="note drophint">Drop troopers here</span>'}</div>
   ${kids.length?`<div class="kids${lv.i<7?' wide':''}">${kids.map(k=>unitHTML(k,depth+1,seen)).join('')}</div>`:''}
  </section>`;
 }
@@ -506,10 +507,11 @@ function moveUnit(id,tgt){
 }
 function toast(t){$('#toasttxt').textContent=t;$('#undo').hidden=true;$('#toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('on'),4000)}
 function assign(tid,unitId){const t=S.troopers[tid];if(!t||(t.unit||'')===unitId)return;change('',[['troopers',tid,{...t,unit:unitId}]]);}
-document.addEventListener('dragstart',e=>{const c=e.target.closest&&e.target.closest('[data-t],[data-ud]');if(!c)return;e.dataTransfer.setData('text/plain',c.dataset.t?'t:'+c.dataset.t:'u:'+c.dataset.ud);e.dataTransfer.effectAllowed='move'});
+document.addEventListener('dragstart',e=>{const c=e.target.closest&&e.target.closest('[data-t],[data-ud]');if(!c)return;e.dataTransfer.setData('text/plain',c.dataset.t?'t:'+c.dataset.t:'u:'+c.dataset.ud);e.dataTransfer.effectAllowed='move';setTimeout(()=>document.body.classList.add('dragging'),0)});
+document.addEventListener('dragend',()=>document.body.classList.remove('dragging'));
 document.addEventListener('dragover',e=>{const d=e.target.closest&&e.target.closest('[data-drop],[data-vdrop],[data-u]');if(d){e.preventDefault();d.classList.add('over')}});
 document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.closest('.over');if(d&&!d.contains(e.relatedTarget))d.classList.remove('over')});
-document.addEventListener('drop',e=>{
+document.addEventListener('drop',e=>{document.body.classList.remove('dragging');
  document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));
  const d=e.target.closest&&e.target.closest('[data-drop],[data-vdrop],[data-u]');if(!d)return;e.preventDefault();
  const v=e.dataTransfer.getData('text/plain');const [k,id]=[v.slice(0,2),v.slice(2)];
@@ -661,7 +663,7 @@ function applyTheme(k){const t=THEMES.find(x=>x.k===k)||THEMES[0];theme=t.k;cons
 applyTheme(theme);
 $('#setb').onclick=()=>$('#m-settings').classList.add('on');
 $('#swatches').addEventListener('click',e=>{const b=e.target.closest('[data-theme]');if(!b)return;applyTheme(b.dataset.theme);if(mode==='db')db.doc('settings/ui').set({theme}).catch(()=>{})});
-const APP_VERSION='1.4',REPO_RAW='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/main/';
+const APP_VERSION='1.5',REPO_RAW='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/main/';
 $('#ver').textContent=APP_VERSION;
 const newer=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false};
 async function checkUpdate(){
