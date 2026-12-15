@@ -70,6 +70,8 @@ input,select,textarea{background:#0d141d;border:1px solid var(--line);border-rad
 .veh{display:inline-flex;align-items:center;gap:6px;background:#0d141d;border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:13px;color:var(--white)}
 .kids{display:grid;gap:12px;margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
 .kids.wide{grid-template-columns:minmax(0,1fr)}
+.kids.sq{grid-template-columns:repeat(var(--cols,2),minmax(0,1fr))}.kids>.unit.big{grid-column:1/-1}
+@media(max-width:760px){.kids.sq{grid-template-columns:minmax(0,1fr)}}
 .kids>.unit{margin:0}
 .empty{border:1px dashed var(--line);border-radius:12px;padding:28px;text-align:center;color:var(--dim)}
 .empty h3{color:var(--ink);font-size:22px;margin-bottom:8px}
@@ -446,13 +448,13 @@ function unitHTML(u,depth,seen){
  const own=troopers().filter(t=>t.unit===u.id&&tShow(t)).sort(byRank);
  const kids=kidsOf(u.id).filter(k=>uShow(k));
  const col=/^#[0-9a-f]{6}$/i.test(u.color||'')?u.color:lv.c;
- return `<section class="unit" style="--uc:${col}" data-u="${esc(u.id)}">
+ return `<section class="unit${kidsOf(u.id).length&&!fold?' big':''}" style="--uc:${col}" data-u="${esc(u.id)}">
   <div class="uh dragme" draggable="true" data-ud="${esc(u.id)}" title="Drag this unit into a bigger unit, or onto a vehicle in the Hangar"><span class="lvl">${tName(u)?esc(tName(u))+' ':''}${esc(lv.n)}</span><h3 class="fname" data-act="fold" data-fold="${esc(u.id)}" role="button" tabindex="0" aria-expanded="${!fold}" title="${fold?'Click to open':'Click to fold'}">${esc(u.name)}</h3>${PHN[u.phase]?`<span class="phtag">${PHN[u.phase]}</span>`:''}
    <span class="meta"><span>${n} / ${lv.s.toLocaleString()}</span><span class="meter" title="Strength against full size"><i style="width:${Math.max(pct,n?3:0)}%"></i></span>${ld&&ri(ld.rank)<RK.private.i?`<span>led by ${esc(RK[ld.rank]?.n||'')} ${esc(ld.name)}</span>`:''}${v?`<span class="veh">Rides in ${esc(v.name)}</span>`:''}</span>
    <span class="sp"></span><button class="btn sm ghost" data-eu="${esc(u.id)}">Edit</button>${lv.i<9?`<button class="btn sm ghost" data-addsub="${esc(u.id)}">Add sub-unit</button>`:''}</div>
   ${u.notes?`<p class="note" style="margin:6px 0 0">${esc(u.notes)}</p>`:''}
   ${fold?(()=>{const co=subTroopers(u.id).filter(tShow).sort(byRank)[0];return `<div class="chips drop folded" data-drop="${esc(u.id)}">${co?`${chip(co)}<span class="cotag">${co.unit===u.id?'Commanding officer':'Acting commanding officer'}</span>`:'<span class="note">Nobody here yet</span>'}</div>`})():`<div class="chips drop" data-drop="${esc(u.id)}">${own.map(chip).join('')||'<span class="note drophint">Drop troopers here</span>'}</div>
-  ${kids.length?`<div class="kids${lv.i<7?' wide':''}">${kids.map(k=>unitHTML(k,depth+1,seen)).join('')}</div>`:''}`}
+  ${kids.length?`<div class="kids${lv.i<7?' wide':' sq'}" style="--cols:${Math.min(3,Math.ceil(Math.sqrt(kids.filter(k=>!kidsOf(k.id).length).length||1)))}">${kids.map(k=>unitHTML(k,depth+1,seen)).join('')}</div>`:''}`}
  </section>`;
 }
 function renderTree(){
@@ -670,7 +672,7 @@ function applyTheme(k){const t=THEMES.find(x=>x.k===k)||THEMES[0];theme=t.k;cons
 applyTheme(theme);
 $('#setb').onclick=()=>$('#m-settings').classList.add('on');
 $('#swatches').addEventListener('click',e=>{const b=e.target.closest('[data-theme]');if(!b)return;applyTheme(b.dataset.theme);if(mode==='db')db.doc('settings/ui').set({theme}).catch(()=>{})});
-const APP_VERSION='2.0',RAW_ROOT='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/';
+const APP_VERSION='2.1',RAW_ROOT='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/';
 // GitHub caches .../main/ files for a few minutes, so read the newest commit first and fetch files pinned to it
 async function rawBase(){try{const r=await fetch('https://api.github.com/repos/Mixa-Bosu/clone-army-tracker/commits/main',{headers:{Accept:'application/vnd.github.sha'},cache:'no-store'});if(r.ok){const sha=(await r.text()).trim();if(/^[0-9a-f]{40}$/.test(sha))return RAW_ROOT+sha+'/'}}catch(e){}return RAW_ROOT+'main/'}
 $('#ver').textContent=APP_VERSION;
