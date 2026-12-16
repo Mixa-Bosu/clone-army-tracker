@@ -630,12 +630,15 @@ document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if
 $('#copyb').onclick=async()=>{const txt=JSON.stringify({v:1,...S},null,1);$('#btext').value=txt;try{await navigator.clipboard.writeText(txt);$('#bmsg').textContent='Copied.'}catch(e){$('#bmsg').textContent='Copy didn\'t work, just select the text below.'}};
 $('#restb').onclick=()=>{try{const d=JSON.parse($('#btext').value);const ops=[];COLS.forEach(c=>{if(d[c]&&typeof d[c]==='object')Object.entries(d[c]).forEach(([id,o])=>{if(o&&typeof o==='object'&&/^[\w-]+$/.test(id))ops.push([c,id,o])})});if(!ops.length)throw 0;change(`Restored ${ops.length} records`,ops);$('#bmsg').textContent='Restored.'}catch(e){$('#bmsg').textContent='That\'s not a backup from this tracker.'}};
 
-$('#gameb').onclick=()=>{const pick=(o,k)=>{const r={};k.forEach(x=>{if(o[x]!==undefined)r[x]=o[x]});return r};const out={v:1,app:'clone-army-tracker',troopers:{},units:{}};
+$('#gameb').onclick=async()=>{const pick=(o,k)=>{const r={};k.forEach(x=>{if(o[x]!==undefined)r[x]=o[x]});return r};const out={v:1,app:'clone-army-tracker',troopers:{},units:{}};
  Object.entries(S.troopers||{}).forEach(([id,t])=>out.troopers[id]=pick(t,['name','num','rank','role','phase','unit']));
  Object.entries(S.units||{}).forEach(([id,u])=>out.units[id]=pick(u,['name','level','parent','phase']));
  const txt=JSON.stringify(out,null,1),n=Object.keys(out.troopers).length;
- try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download='clone-army-for-game.json';document.body.appendChild(a);a.click();a.remove();$('#btext').value=txt;$('#bmsg').textContent=`${n} troopers exported. Drop the file on the game! (No download? Save the text below as a .json file.)`}
- catch(e){$('#btext').value=txt;$('#bmsg').textContent='Download blocked, save the text below as a .json file.'}};
+ $('#btext').value=txt;const ok=`${n} troopers exported. Drop the file on the game!`;
+ try{const dl=window.claude&&await window.claude.use('downloads');
+  if(dl){await dl.save({filename:'clone-army-for-game.json',data:txt});$('#bmsg').textContent=ok;return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download='clone-army-for-game.json';document.body.appendChild(a);a.click();a.remove();$('#bmsg').textContent=ok+' (No download? Save the text below as a .json file.)'}
+ catch(e){$('#bmsg').textContent='Download didn\'t work, save the text below as a .json file.'}};
 
 /* ---------- boot ---------- */
 function renderArmy(ts){
