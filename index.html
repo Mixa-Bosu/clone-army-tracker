@@ -630,8 +630,10 @@ document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if
 $('#copyb').onclick=async()=>{const txt=JSON.stringify({v:1,...S},null,1);$('#btext').value=txt;try{await navigator.clipboard.writeText(txt);$('#bmsg').textContent='Copied.'}catch(e){$('#bmsg').textContent='Copy didn\'t work, just select the text below.'}};
 $('#restb').onclick=()=>{try{const d=JSON.parse($('#btext').value);const ops=[];COLS.forEach(c=>{if(d[c]&&typeof d[c]==='object')Object.entries(d[c]).forEach(([id,o])=>{if(o&&typeof o==='object'&&/^[\w-]+$/.test(id))ops.push([c,id,o])})});if(!ops.length)throw 0;change(`Restored ${ops.length} records`,ops);$('#bmsg').textContent='Restored.'}catch(e){$('#bmsg').textContent='That\'s not a backup from this tracker.'}};
 
-$('#gameb').onclick=async()=>{const pick=(o,k)=>{const r={};k.forEach(x=>{if(o[x]!==undefined)r[x]=o[x]});return r};const out={v:1,app:'clone-army-tracker',troopers:{},units:{}};
- Object.entries(S.troopers||{}).forEach(([id,t])=>out.troopers[id]=pick(t,['name','num','rank','role','phase','unit']));
+const thumb=src=>new Promise(res=>{if(!src)return res('');const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=128;const k=Math.max(128/im.naturalWidth,128/im.naturalHeight),w=im.naturalWidth*k,h=im.naturalHeight*k,x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,128);x.drawImage(im,(128-w)/2,(128-h)/2,w,h);res(c.toDataURL('image/jpeg',0.82))}catch(e){res('')}};im.onerror=()=>res('');im.src=src});
+$('#gameb').onclick=async()=>{const pick=(o,k)=>{const r={};k.forEach(x=>{if(o[x]!==undefined)r[x]=o[x]});return r};const out={v:2,app:'clone-army-tracker',troopers:{},units:{}};
+ $('#bmsg').textContent='Packing pictures...';
+ for(const [id,t] of Object.entries(S.troopers||{})){out.troopers[id]=pick(t,['name','num','rank','role','phase','unit']);const pic=await thumb(imgSrc(t));if(pic)out.troopers[id].pic=pic}
  Object.entries(S.units||{}).forEach(([id,u])=>out.units[id]=pick(u,['name','level','parent','phase']));
  const txt=JSON.stringify(out,null,1),n=Object.keys(out.troopers).length;
  $('#btext').value=txt;const ok=`${n} troopers exported. Drop the file on the game!`;
@@ -682,7 +684,7 @@ function applyTheme(k){const t=THEMES.find(x=>x.k===k)||THEMES[0];theme=t.k;cons
 applyTheme(theme);
 $('#setb').onclick=()=>$('#m-settings').classList.add('on');
 $('#swatches').addEventListener('click',e=>{const b=e.target.closest('[data-theme]');if(!b)return;applyTheme(b.dataset.theme);if(mode==='db')db.doc('settings/ui').set({theme}).catch(()=>{})});
-const APP_VERSION='2.2',RAW_ROOT='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/';
+const APP_VERSION='2.3',RAW_ROOT='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/';
 // GitHub caches .../main/ files for a few minutes, so read the newest commit first and fetch files pinned to it
 async function rawBase(){try{const r=await fetch('https://api.github.com/repos/Mixa-Bosu/clone-army-tracker/commits/main',{headers:{Accept:'application/vnd.github.sha'},cache:'no-store'});if(r.ok){const sha=(await r.text()).trim();if(/^[0-9a-f]{40}$/.test(sha))return RAW_ROOT+sha+'/'}}catch(e){}return RAW_ROOT+'main/'}
 $('#ver').textContent=APP_VERSION;
