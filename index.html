@@ -207,8 +207,8 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
   <div class="grid" id="cards"></div>
   <details class="backup">
    <summary>Backup and restore</summary>
-   <p class="note">Copy your army somewhere safe, or paste one back in.</p>
-   <div class="bar"><button class="btn sm" id="copyb">Copy backup</button><button class="btn sm" id="restb">Restore from pasted text</button><span class="note" id="bmsg"></span></div>
+   <p class="note">Copy your army somewhere safe, or paste one back in. Export for game makes a file for <a href="https://github.com/Mixa-Bosu/Republic-Strategist" target="_blank" rel="noopener">Republic Strategist</a>.</p>
+   <div class="bar"><button class="btn sm" id="copyb">Copy backup</button><button class="btn sm" id="restb">Restore from pasted text</button><button class="btn sm" id="gameb">Export for game</button><span class="note" id="bmsg"></span></div>
    <textarea id="btext" aria-label="Backup text"></textarea>
   </details>
  </section>
@@ -630,6 +630,13 @@ document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if
 $('#copyb').onclick=async()=>{const txt=JSON.stringify({v:1,...S},null,1);$('#btext').value=txt;try{await navigator.clipboard.writeText(txt);$('#bmsg').textContent='Copied.'}catch(e){$('#bmsg').textContent='Copy didn\'t work, just select the text below.'}};
 $('#restb').onclick=()=>{try{const d=JSON.parse($('#btext').value);const ops=[];COLS.forEach(c=>{if(d[c]&&typeof d[c]==='object')Object.entries(d[c]).forEach(([id,o])=>{if(o&&typeof o==='object'&&/^[\w-]+$/.test(id))ops.push([c,id,o])})});if(!ops.length)throw 0;change(`Restored ${ops.length} records`,ops);$('#bmsg').textContent='Restored.'}catch(e){$('#bmsg').textContent='That\'s not a backup from this tracker.'}};
 
+$('#gameb').onclick=()=>{const pick=(o,k)=>{const r={};k.forEach(x=>{if(o[x]!==undefined)r[x]=o[x]});return r};const out={v:1,app:'clone-army-tracker',troopers:{},units:{}};
+ Object.entries(S.troopers||{}).forEach(([id,t])=>out.troopers[id]=pick(t,['name','num','rank','role','phase','unit']));
+ Object.entries(S.units||{}).forEach(([id,u])=>out.units[id]=pick(u,['name','level','parent','phase']));
+ const txt=JSON.stringify(out,null,1),n=Object.keys(out.troopers).length;
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download='clone-army-for-game.json';document.body.appendChild(a);a.click();a.remove();$('#btext').value=txt;$('#bmsg').textContent=`${n} troopers exported. Drop the file on the game! (No download? Save the text below as a .json file.)`}
+ catch(e){$('#btext').value=txt;$('#bmsg').textContent='Download blocked, save the text below as a .json file.'}};
+
 /* ---------- boot ---------- */
 function renderArmy(ts){
  const rows=[];const walk=(u,dep,seen)=>{if(seen.has(u.id))return;seen.add(u.id);const lv=LV[u.level]||LEVELS[9],n=strength(u.id),col=/^#[0-9a-f]{6}$/i.test(u.color||'')?u.color:lv.c;
@@ -672,7 +679,7 @@ function applyTheme(k){const t=THEMES.find(x=>x.k===k)||THEMES[0];theme=t.k;cons
 applyTheme(theme);
 $('#setb').onclick=()=>$('#m-settings').classList.add('on');
 $('#swatches').addEventListener('click',e=>{const b=e.target.closest('[data-theme]');if(!b)return;applyTheme(b.dataset.theme);if(mode==='db')db.doc('settings/ui').set({theme}).catch(()=>{})});
-const APP_VERSION='2.1',RAW_ROOT='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/';
+const APP_VERSION='2.2',RAW_ROOT='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/';
 // GitHub caches .../main/ files for a few minutes, so read the newest commit first and fetch files pinned to it
 async function rawBase(){try{const r=await fetch('https://api.github.com/repos/Mixa-Bosu/clone-army-tracker/commits/main',{headers:{Accept:'application/vnd.github.sha'},cache:'no-store'});if(r.ok){const sha=(await r.text()).trim();if(/^[0-9a-f]{40}$/.test(sha))return RAW_ROOT+sha+'/'}}catch(e){}return RAW_ROOT+'main/'}
 $('#ver').textContent=APP_VERSION;
