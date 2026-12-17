@@ -207,8 +207,8 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
   <div class="grid" id="cards"></div>
   <details class="backup">
    <summary>Backup and restore</summary>
-   <p class="note">Copy your army somewhere safe, or paste one back in. Export for game makes a file for <a href="https://github.com/Mixa-Bosu/Republic-Strategist" target="_blank" rel="noopener">Republic Strategist</a>.</p>
-   <div class="bar"><button class="btn sm" id="copyb">Copy backup</button><button class="btn sm" id="restb">Restore from pasted text</button><button class="btn sm" id="gameb">Export for game</button><span class="note" id="bmsg"></span></div>
+   <p class="note">Copy your army somewhere safe, or paste one back in. Export for game makes a file for <a href="https://github.com/Mixa-Bosu/Republic-Strategist" target="_blank" rel="noopener">Republic Strategist</a>. Import promotions reads the game's clone-army-promotions.json (or paste it below).</p>
+   <div class="bar"><button class="btn sm" id="copyb">Copy backup</button><button class="btn sm" id="restb">Restore from pasted text</button><button class="btn sm" id="gameb">Export for game</button><button class="btn sm" id="promob">Import promotions</button><input type="file" id="promof" accept=".json,application/json" hidden><span class="note" id="bmsg"></span></div>
    <textarea id="btext" aria-label="Backup text"></textarea>
   </details>
  </section>
@@ -642,6 +642,20 @@ $('#gameb').onclick=async()=>{const pick=(o,k)=>{const r={};k.forEach(x=>{if(o[x
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download='clone-army-for-game.json';document.body.appendChild(a);a.click();a.remove();$('#bmsg').textContent=ok+' (No download? Save the text below as a .json file.)'}
  catch(e){$('#bmsg').textContent='Download didn\'t work, save the text below as a .json file.'}};
 
+/* promotions from Republic Strategist: {app:'republic-strategist',promotions:[{tracker_id,to,at,...}]} */
+function importPromos(txt){let d;try{d=JSON.parse(txt)}catch(e){d=null}
+ if(!d||d.app!=='republic-strategist'||!Array.isArray(d.promotions)){$('#bmsg').textContent='That\'s not a promotions file from the game.';return}
+ const next={};let skip=0;
+ d.promotions.slice().sort((a,b)=>(+a.at||0)-(+b.at||0)).forEach(p=>{const id=String(p&&p.tracker_id||''),t=next[id]||S.troopers[id],at=+p.at||0;
+  if(!t||!RK[p.to]||RK[p.to].jedi||at<=(+t.promoAt||0)){skip++;return}next[id]={...t,rank:p.to,promoAt:at}});
+ const ops=Object.entries(next).map(([id,o])=>['troopers',id,o]);
+ if(!ops.length){$('#bmsg').textContent='Nothing new, you\'re up to date.';return}
+ const names=ops.map(o=>o[2].name||'Trooper');
+ change(ops.length===1?`${names[0]} promoted to ${RK[ops[0][2].rank].n}`:`${ops.length} troopers promoted`,ops);
+ $('#bmsg').textContent=`Promoted ${names.slice(0,4).join(', ')}${names.length>4?` and ${names.length-4} more`:''}.`}
+$('#promob').onclick=()=>{const v=$('#btext').value.trim();if(v.includes('republic-strategist'))return importPromos(v);$('#promof').value='';$('#promof').click()};
+$('#promof').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(f)importPromos(await f.text())};
+
 /* ---------- boot ---------- */
 function renderArmy(ts){
  const rows=[];const walk=(u,dep,seen)=>{if(seen.has(u.id))return;seen.add(u.id);const lv=LV[u.level]||LEVELS[9],n=strength(u.id),col=/^#[0-9a-f]{6}$/i.test(u.color||'')?u.color:lv.c;
@@ -684,7 +698,7 @@ function applyTheme(k){const t=THEMES.find(x=>x.k===k)||THEMES[0];theme=t.k;cons
 applyTheme(theme);
 $('#setb').onclick=()=>$('#m-settings').classList.add('on');
 $('#swatches').addEventListener('click',e=>{const b=e.target.closest('[data-theme]');if(!b)return;applyTheme(b.dataset.theme);if(mode==='db')db.doc('settings/ui').set({theme}).catch(()=>{})});
-const APP_VERSION='2.3',RAW_ROOT='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/';
+const APP_VERSION='2.4',RAW_ROOT='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/';
 // GitHub caches .../main/ files for a few minutes, so read the newest commit first and fetch files pinned to it
 async function rawBase(){try{const r=await fetch('https://api.github.com/repos/Mixa-Bosu/clone-army-tracker/commits/main',{headers:{Accept:'application/vnd.github.sha'},cache:'no-store'});if(r.ok){const sha=(await r.text()).trim();if(/^[0-9a-f]{40}$/.test(sha))return RAW_ROOT+sha+'/'}}catch(e){}return RAW_ROOT+'main/'}
 $('#ver').textContent=APP_VERSION;
