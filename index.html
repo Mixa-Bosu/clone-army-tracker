@@ -79,6 +79,7 @@ input,select,textarea{background:#0d141d;border:1px solid var(--line);border-rad
 .pickbar.on{display:flex}
 /* barracks */
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr))}
+.card.kia{border-color:#d64545;box-shadow:0 0 0 1px #d64545 inset}.card.kia .pic img,.card.kia .pic .ph{filter:grayscale(.85) brightness(.7)}.kiab{position:absolute;left:0;right:0;bottom:0;background:rgba(150,20,20,.88);color:#fff;font-weight:700;font-size:12px;letter-spacing:.08em;text-align:center;padding:3px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chip.kia{border-color:#d64545;opacity:.75}.chip.kia .nm::after{content:' KIA';color:#ff6b6b;font-size:11px;font-weight:700}.kiachk{display:flex;align-items:center;gap:8px;color:#ff8a8a}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;text-align:left;padding:0;display:flex;flex-direction:column}
 .card:hover{border-color:#3b4d66}
 .card .pic{position:relative;aspect-ratio:4/5;background:#18222f}
@@ -207,8 +208,8 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
   <div class="grid" id="cards"></div>
   <details class="backup">
    <summary>Backup and restore</summary>
-   <p class="note">Copy your army somewhere safe, or paste one back in. Export for game makes a file for <a href="https://github.com/Mixa-Bosu/Republic-Strategist" target="_blank" rel="noopener">Republic Strategist</a>. Import promotions reads the game's clone-army-promotions.json (or paste it below).</p>
-   <div class="bar"><button class="btn sm" id="copyb">Copy backup</button><button class="btn sm" id="restb">Restore from pasted text</button><button class="btn sm" id="gameb">Export for game</button><button class="btn sm" id="promob">Import promotions</button><input type="file" id="promof" accept=".json,application/json" hidden><span class="note" id="bmsg"></span></div>
+   <p class="note">Copy your army somewhere safe, or paste one back in. Export for game makes a file for <a href="https://github.com/Mixa-Bosu/Republic-Strategist" target="_blank" rel="noopener">Republic Strategist</a>. Import from game reads the game's clone-army-promotions.json (promotions and KIA), or paste it below.</p>
+   <div class="bar"><button class="btn sm" id="copyb">Copy backup</button><button class="btn sm" id="restb">Restore from pasted text</button><button class="btn sm" id="gameb">Export for game</button><button class="btn sm" id="promob">Import from game</button><input type="file" id="promof" accept=".json,application/json" hidden><span class="note" id="bmsg"></span></div>
    <textarea id="btext" aria-label="Backup text"></textarea>
   </details>
  </section>
@@ -264,6 +265,7 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
  <div class="row2">
   <label>Source<select name="src" id="ft-src"></select></label>
   <label>Role<select name="role" id="ft-role"><option value="">No role</option></select></label>
+  <label class="kiachk" id="ft-kiarow" hidden><input type="checkbox" name="kia"> Killed in action <small id="ft-kiawhere"></small></label>
   <label>Phase<select name="phase" id="ft-phase"><option value="">Same as unit</option><option value="p1">Phase I</option><option value="p2">Phase II</option></select></label>
   <label>Unit<select name="unit" id="ft-unit"></select></label>
  </div>
@@ -340,7 +342,7 @@ const LEVELS=[
  {k:'platoon',n:'Platoon',s:41,c:'#3d82dc'},
  {k:'detachment',n:'Detachment',s:10,c:'#43b05c'}];
 const SPEC=['Special Operations Command','Special Forces','Airborne','Recon','Military Police','Heavy Weapons','Sapper','Medical','Pilots','Marines','Cold Assault','Siege','Bomb Squad'];
-const ROLES=['Medic','Signaller','Sniper','Recon','Spotter','Pilot','Riot Control','Ordnance Specialist','ARC Trooper','ARF Trooper','BARC Trooper','Commando'];
+const ROLES=['Medic','Signaller','Sniper','Recon','Spotter','Pilot','Military Police','Riot Control','Ordnance Specialist','ARC Trooper','ARF Trooper','BARC Trooper','Commando'];
 const mix=(...a)=>[...new Set(a.flat())];
 const GEN=mix(['Infantry','Armoured','Recon','Artillery'],SPEC);
 const UTYPES={platoon:mix(['Air Mobile','Amphibious','Mounted','Dismounted'],SPEC),company:GEN,battalion:GEN,regiment:GEN,legion:GEN,corps:mix(['Armoured','Infantry','Mechanised','Artillery','Engineer','Medical','Naval'],SPEC),sector:SPEC,systems:SPEC,gar:[],detachment:SPEC};
@@ -437,7 +439,7 @@ const tPhase=t=>PHN[t.phase]?t.phase:(t.unit&&S.units[t.unit]?uPhase(t.unit):'')
 let phaseView='';try{phaseView=localStorage.getItem('cat-phase')||''}catch(e){}if(!PHN[phaseView])phaseView='';
 const tShow=t=>!phaseView||tPhase(t)===phaseView;
 function uShow(u,seen=new Set()){if(!phaseView)return true;if(seen.has(u.id))return false;seen.add(u.id);if(uPhase(u.id)===phaseView)return true;if(troopers().some(t=>t.unit===u.id&&tShow(t)))return true;return kidsOf(u.id).some(k=>uShow(k,seen))}
-function chip(t){return `<button class="chip${picked===t.id?' picked':''}" draggable="true" data-t="${esc(t.id)}" title="${esc((RK[t.rank]?.n||'')+(t.role?' · '+t.role:''))}">${pf(t)}<span class="nm">${esc(t.name||'Unnamed')}<small>${esc(t.num||RK[t.rank]?.n||'')}${t.role?' · '+esc(t.role):''}</small></span></button>`}
+function chip(t){return `<button class="chip${picked===t.id?' picked':''}${t.kia?' kia':''}" draggable="true" data-t="${esc(t.id)}" title="${esc((RK[t.rank]?.n||'')+(t.role?' · '+t.role:''))}">${pf(t)}<span class="nm">${esc(t.name||'Unnamed')}<small>${esc(t.num||RK[t.rank]?.n||'')}${t.role?' · '+esc(t.role):''}</small></span></button>`}
 let FOLD={};try{FOLD=JSON.parse(localStorage.getItem('cat-fold')||'{}')||{}}catch(e){}
 function subTroopers(id,seen=new Set()){if(seen.has(id))return[];seen.add(id);return troopers().filter(t=>t.unit===id).concat(...kidsOf(id).map(k=>subTroopers(k.id,seen)))}
 function unitHTML(u,depth,seen){
@@ -467,7 +469,7 @@ function renderTree(){
 function renderCards(){
  const q=$('#q').value.trim().toLowerCase(),fr=$('#fr').value,fs=$('#fs').value;
  const ts=troopers().filter(t=>tShow(t)&&(!q||`${t.name} ${t.num}`.toLowerCase().includes(q))&&(!fr||t.rank===fr)&&(!fs||t.src===fs)).sort(byRank);
- $('#cards').className='grid '+cardSize;$('#cards').innerHTML=ts.map(t=>{const s=imgSrc(t),r=RK[t.rank];return `<button class="card" data-et="${esc(t.id)}"><div class="pic">${pic(t)}${insignia(t.rank)}</div><span class="editk">Edit</span><div class="bd"><h3>${esc(t.name||'Unnamed')}</h3><div class="rk" style="color:${r?r.c:'inherit'}">${esc(r?r.n:'')}${t.num?` · <span style="color:var(--dim)">${esc(t.num)}</span>`:''}</div><div class="path">${t.unit&&S.units[t.unit]?esc(path(t.unit)):'Awaiting orders'}</div>${t.role?`<span class="tag">${esc(t.role)}</span> `:''}${t.src?`<span class="tag">${esc(t.src)}</span>`:''}</div></button>`}).join('')
+ $('#cards').className='grid '+cardSize;$('#cards').innerHTML=ts.map(t=>{const s=imgSrc(t),r=RK[t.rank];return `<button class="card${t.kia?' kia':''}" data-et="${esc(t.id)}"><div class="pic">${pic(t)}${insignia(t.rank)}${t.kia?`<span class="kiab">KIA${t.kia.place?' · '+esc(t.kia.place):''}</span>`:''}</div><span class="editk">Edit</span><div class="bd"><h3>${esc(t.name||'Unnamed')}</h3><div class="rk" style="color:${r?r.c:'inherit'}">${esc(r?r.n:'')}${t.num?` · <span style="color:var(--dim)">${esc(t.num)}</span>`:''}</div><div class="path">${t.unit&&S.units[t.unit]?esc(path(t.unit)):'Awaiting orders'}</div>${t.role?`<span class="tag">${esc(t.role)}</span> `:''}${t.src?`<span class="tag">${esc(t.src)}</span>`:''}</div></button>`}).join('')
  ||`<div class="empty" style="grid-column:1/-1"><h3>${Object.keys(S.troopers).length?'No matches':'The barracks are empty'}</h3><p>${Object.keys(S.troopers).length?'Try another filter.':'Add your first clone.'}</p></div>`;
 }
 function renderVehicles(){
@@ -584,14 +586,14 @@ function unitOptions(sel,excl,maxLevelIdx){
 function openTrooper(id){
  const t=id?S.troopers[id]:{rank:'private',src:SOURCES[0],unit:''};editing.t=id||null;pending={};
  const f=$('#f-trooper');f.reset();$('#ft-title').textContent=id?'Edit trooper':'New trooper';
- f.name.value=t.name||'';f.num.value=t.num||'';f.link.value=t.link||'';f.notes.value=t.notes||'';f.src.value=t.src||SOURCES[0];$('#ft-role').innerHTML='<option value="">No role</option>'+ROLES.map(r=>`<option${r===t.role?' selected':''}>${r}</option>`).join('');f.phase.value=PHN[t.phase]?t.phase:'';
+ f.name.value=t.name||'';f.num.value=t.num||'';f.link.value=t.link||'';f.notes.value=t.notes||'';f.src.value=t.src||SOURCES[0];$('#ft-role').innerHTML='<option value="">No role</option>'+ROLES.map(r=>`<option${r===t.role?' selected':''}>${r}</option>`).join('');f.phase.value=PHN[t.phase]?t.phase:'';$('#ft-kiarow').hidden=!t.kia;f.kia.checked=!!t.kia;$('#ft-kiawhere').textContent=t.kia&&t.kia.place?'('+t.kia.place+')':'';
  $('#ft-unit').innerHTML=unitOptions(t.unit||'');
  const r=f.querySelector(`input[name=rank][value="${t.rank||'private'}"]`);if(r)r.checked=true;
  $('#ft-pv').innerHTML=pic(t);
  f.querySelector('[data-del]').style.display=id?'':'none';$('#ft-presets').hidden=true;pfilter='';$('#m-trooper').classList.add('on');if(!id&&!imgSrc(t))$('#ft-presetbtn').click();else f.name.focus();
 }
 $('#f-trooper').onsubmit=e=>{e.preventDefault();const f=e.target,id=editing.t||uid(),old=S.troopers[id]||{};
- const o={...old,name:f.name.value.trim(),num:f.num.value.trim(),rank:(f.querySelector('input[name=rank]:checked')||{}).value||'private',src:f.src.value,role:f.role.value,phase:f.phase.value,unit:f.unit.value,link:safeUrl(f.link.value.trim()),notes:f.notes.value.trim(),...(pending.t||{}),created:old.created||Date.now()};
+ const o={...old,name:f.name.value.trim(),num:f.num.value.trim(),rank:(f.querySelector('input[name=rank]:checked')||{}).value||'private',src:f.src.value,role:f.role.value,phase:f.phase.value,unit:f.unit.value,link:safeUrl(f.link.value.trim()),notes:f.notes.value.trim(),...(pending.t||{}),created:old.created||Date.now()};if(old.kia&&!f.kia.checked){o.kiaCleared=+old.kia.at||Date.now();delete o.kia}
  closeModals();change(editing.t?'':`${o.name||'Trooper'} reporting for duty`,[['troopers',id,o]]);};
 function fillParents(lvlIdx,sel,excl){$('#fu-parent').innerHTML=unitOptions(sel,excl,lvlIdx)}
 function openUnit(id,parent){
@@ -633,7 +635,7 @@ $('#restb').onclick=()=>{try{const d=JSON.parse($('#btext').value);const ops=[];
 const thumb=src=>new Promise(res=>{if(!src)return res('');const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=128;const k=Math.max(128/im.naturalWidth,128/im.naturalHeight),w=im.naturalWidth*k,h=im.naturalHeight*k,x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,128);x.drawImage(im,(128-w)/2,(128-h)/2,w,h);res(c.toDataURL('image/jpeg',0.82))}catch(e){res('')}};im.onerror=()=>res('');im.src=src});
 $('#gameb').onclick=async()=>{const pick=(o,k)=>{const r={};k.forEach(x=>{if(o[x]!==undefined)r[x]=o[x]});return r};const out={v:2,app:'clone-army-tracker',troopers:{},units:{}};
  $('#bmsg').textContent='Packing pictures...';
- for(const [id,t] of Object.entries(S.troopers||{})){out.troopers[id]=pick(t,['name','num','rank','role','phase','unit']);const pic=await thumb(imgSrc(t));if(pic)out.troopers[id].pic=pic}
+ for(const [id,t] of Object.entries(S.troopers||{})){out.troopers[id]=pick(t,['name','num','rank','role','phase','unit','kia']);const pic=await thumb(imgSrc(t));if(pic)out.troopers[id].pic=pic}
  Object.entries(S.units||{}).forEach(([id,u])=>out.units[id]=pick(u,['name','level','parent','phase']));
  const txt=JSON.stringify(out,null,1),n=Object.keys(out.troopers).length;
  $('#btext').value=txt;const ok=`${n} troopers exported. Drop the file on the game!`;
@@ -644,15 +646,17 @@ $('#gameb').onclick=async()=>{const pick=(o,k)=>{const r={};k.forEach(x=>{if(o[x
 
 /* promotions from Republic Strategist: {app:'republic-strategist',promotions:[{tracker_id,to,at,...}]} */
 function importPromos(txt){let d;try{d=JSON.parse(txt)}catch(e){d=null}
- if(!d||d.app!=='republic-strategist'||!Array.isArray(d.promotions)){$('#bmsg').textContent='That\'s not a promotions file from the game.';return}
- const next={};let skip=0;
+ if(!d||d.app!=='republic-strategist'||!Array.isArray(d.promotions)){$('#bmsg').textContent='That\'s not a file from the game.';return}
+ const next={},got=[],dead=[];
  d.promotions.slice().sort((a,b)=>(+a.at||0)-(+b.at||0)).forEach(p=>{const id=String(p&&p.tracker_id||''),t=next[id]||S.troopers[id],at=+p.at||0;
-  if(!t||!RK[p.to]||RK[p.to].jedi||at<=(+t.promoAt||0)){skip++;return}next[id]={...t,rank:p.to,promoAt:at}});
+  if(!t||!RK[p.to]||RK[p.to].jedi||at<=(+t.promoAt||0))return;next[id]={...t,rank:p.to,promoAt:at};if(!got.includes(id))got.push(id)});
+ (Array.isArray(d.fallen)?d.fallen:[]).forEach(k=>{const id=String(k&&k.tracker_id||''),t=next[id]||S.troopers[id],at=+k.at||0;
+  if(!t||(t.kia&&+t.kia.at===at)||at<=(+t.kiaCleared||0))return;next[id]={...t,kia:{at,place:String(k.place||'').slice(0,60)}};dead.push(id)});
  const ops=Object.entries(next).map(([id,o])=>['troopers',id,o]);
  if(!ops.length){$('#bmsg').textContent='Nothing new, you\'re up to date.';return}
- const names=ops.map(o=>o[2].name||'Trooper');
- change(ops.length===1?`${names[0]} promoted to ${RK[ops[0][2].rank].n}`:`${ops.length} troopers promoted`,ops);
- $('#bmsg').textContent=`Promoted ${names.slice(0,4).join(', ')}${names.length>4?` and ${names.length-4} more`:''}.`}
+ const nm=id=>next[id].name||'Trooper',list=a=>a.slice(0,4).map(nm).join(', ')+(a.length>4?` and ${a.length-4} more`:'');
+ const bits=[];if(got.length)bits.push(`Promoted ${list(got)}`);if(dead.length)bits.push(`KIA: ${list(dead)}`);
+ change(bits.join('. '),ops);$('#bmsg').textContent=bits.join('. ')+'.'}
 $('#promob').onclick=()=>{const v=$('#btext').value.trim();if(v.includes('republic-strategist'))return importPromos(v);$('#promof').value='';$('#promof').click()};
 $('#promof').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(f)importPromos(await f.text())};
 
@@ -698,7 +702,7 @@ function applyTheme(k){const t=THEMES.find(x=>x.k===k)||THEMES[0];theme=t.k;cons
 applyTheme(theme);
 $('#setb').onclick=()=>$('#m-settings').classList.add('on');
 $('#swatches').addEventListener('click',e=>{const b=e.target.closest('[data-theme]');if(!b)return;applyTheme(b.dataset.theme);if(mode==='db')db.doc('settings/ui').set({theme}).catch(()=>{})});
-const APP_VERSION='2.4',RAW_ROOT='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/';
+const APP_VERSION='2.5',RAW_ROOT='https://raw.githubusercontent.com/Mixa-Bosu/clone-army-tracker/';
 // GitHub caches .../main/ files for a few minutes, so read the newest commit first and fetch files pinned to it
 async function rawBase(){try{const r=await fetch('https://api.github.com/repos/Mixa-Bosu/clone-army-tracker/commits/main',{headers:{Accept:'application/vnd.github.sha'},cache:'no-store'});if(r.ok){const sha=(await r.text()).trim();if(/^[0-9a-f]{40}$/.test(sha))return RAW_ROOT+sha+'/'}}catch(e){}return RAW_ROOT+'main/'}
 $('#ver').textContent=APP_VERSION;
